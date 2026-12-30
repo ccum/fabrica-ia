@@ -1,0 +1,30 @@
+name: Tarea para la fábrica
+description: Un error o una mejora pequeña
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Qué pasa o qué falta
+      description: En un error, incluye los pasos para reproducirlo. Usa solo datos ficticios.
+    validations:
+      required: true
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Criterios de aceptación
+      description: Uno por línea y comprobable.
+      placeholder: "- Si el monto es 0, la API responde 422"
+    validations:
+      required: true
+  - type: dropdown
+    id: riesgo
+    attributes:
+      label: Riesgo
+      description: Alto si toca pagos, datos personales, accesos o infraestructura.
+      options: [Bajo, Medio, Alto]
+    validations:
+      required: true
+  - type: textarea
+    id: fuera
+    attributes:
+      label: Fuera de alcance

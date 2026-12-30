@@ -1,0 +1,6 @@
+{
+  "permissions": {
+    "allow": ["Bash(make check)", "Bash(make backend)", "Bash(make frontend)"],
+    "deny": ["Read(**/.env)", "Read(**/.env.*)", "Bash(git push *)", "Bash(gh pr merge *)"]
+  }
+}

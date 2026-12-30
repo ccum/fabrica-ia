@@ -1,0 +1,68 @@
+name: 1 · Planificar
+
+# Una persona pone la etiqueta agente:planificar. El agente solo lee.
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: planificar-${{ github.event.issue.number }}
+
+jobs:
+  plan:
+    if: >-
+      vars.FABRICA_ACTIVA == 'true' &&
+      github.event.label.name == 'agente:planificar' &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: python3 scripts/contexto.py ticket "$ISSUE"
+      - id: agente
+        continue-on-error: true
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          prompt: /planificar-ticket .tarea/ticket.md
+          claude_args: |
+            --model ${{ vars.CLAUDE_MODEL }}
+            --permission-mode dontAsk
+            --tools "Read,Glob,Grep,Skill"
+            --allowedTools "Read,Glob,Grep,Skill"
+            --max-turns 40
+            --max-budget-usd 1
+      - name: Publicar el plan
+        env:
+          EJECUCION: ${{ steps.agente.outputs.execution_file }}
+          RESULTADO: ${{ steps.agente.outcome }}
+        run: |
+          python3 scripts/leer_ejecucion.py "${EJECUCION:-ninguno}" .tarea/texto.md
+          {
+            if [ "$RESULTADO" = success ]; then
+              echo "<!-- plan-agente -->"
+              echo "## Plan propuesto"
+            else
+              echo "## No se pudo terminar el plan"
+            fi
+            echo
+            cat .tarea/texto.md
+            echo
+            echo "---"
+            echo "Para aprobarlo, pon la etiqueta \`plan-aprobado\`. Para cambiarlo, comenta y vuelve a poner \`agente:planificar\`."
+            echo
+            echo "Costo: US\$ $(cat .tarea/costo.txt)"
+            echo "<!-- costo-agente:$(cat .tarea/costo.txt) -->"
+          } > .tarea/comentario.md
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file .tarea/comentario.md
+          gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --remove-label agente:planificar
+          [ "$RESULTADO" = success ]

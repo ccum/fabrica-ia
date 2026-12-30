@@ -1,0 +1,55 @@
+name: 4 · Desplegar
+
+# Solo manual y solo por las personas de la variable APROBADORES_PRODUCCION.
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: Escribe desplegar para confirmar
+        required: true
+      reversion:
+        description: Cómo se revierte si algo falla
+        required: true
+
+permissions:
+  contents: read
+  checks: read
+
+concurrency:
+  group: produccion
+
+jobs:
+  desplegar:
+    if: >-
+      github.ref_name == github.event.repository.default_branch &&
+      inputs.confirmar == 'desplegar' &&
+      contains(fromJSON(vars.APROBADORES_PRODUCCION || '[]'), github.actor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: produccion
+    steps:
+      - name: Exigir CI en verde para este commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for control in backend frontend fabrica seguridad; do
+            estado=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=$control" \
+              --jq '.check_runs[0].conclusion // "sin ejecutar"')
+            echo "$control: $estado"
+            [ "$estado" = success ] || { echo "::error::$control no está en verde."; exit 1; }
+          done
+      - name: Registrar la aprobación
+        env:
+          REVERSION: ${{ inputs.reversion }}
+        run: |
+          {
+            echo "- Aprobó: $GITHUB_ACTOR"
+            echo "- Versión: $GITHUB_SHA"
+            echo "- Reversión: $REVERSION"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Desplegar
+        run: |
+          echo "::error::Falta poner aquí los comandos de tu proveedor de nube."
+          exit 1
