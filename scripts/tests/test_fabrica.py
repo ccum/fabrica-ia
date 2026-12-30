@@ -42,29 +42,32 @@ class Contexto(unittest.TestCase):
 
 
 class Ejecucion(unittest.TestCase):
-    def test_texto_y_costo(self):
-        final = {"type": "result", "result": "Listo <!-- costo-agente:0 -->", "total_cost_usd": 0.5}
-        texto, costo = leer_ejecucion.resultado([{"type": "system"}, final])
-        self.assertEqual(costo, 0.5)
+    def test_texto_y_peticiones(self):
+        modelos = {"a": {"api": {"totalRequests": 5}}, "b": {"api": {"totalRequests": 2}}}
+        final = {"response": "Listo <!-- peticiones-agente:0 -->", "stats": {"models": modelos}}
+        texto, peticiones = leer_ejecucion.resultado(final)
+        self.assertEqual(peticiones, 7)
         self.assertNotIn("<!--", texto)
 
     def test_explica_por_que_se_detuvo(self):
-        final = {"type": "result", "subtype": "error_max_budget_usd", "total_cost_usd": 3}
-        self.assertIn("error_max_budget_usd", leer_ejecucion.resultado([final])[0])
+        texto, peticiones = leer_ejecucion.resultado({"codigo": 53, "turnos": 30})
+        self.assertIn("máximo de 30 turnos", texto)
+        self.assertEqual(peticiones, 30)
+        self.assertIn("código 1", leer_ejecucion.resultado({"codigo": 1, "turnos": 30})[0])
 
 
 class Metricas(unittest.TestCase):
-    def test_el_costo_incluye_los_intentos_fallidos(self):
+    def test_las_peticiones_incluyen_los_intentos_fallidos(self):
         def pr(ref, merged, estado="closed"):
             return {"head": {"ref": ref}, "merged_at": merged, "state": estado, "labels": []}
 
         prs = [pr("agente/issue-1", "2026-01-01"), pr("agente/issue-2", None), pr("mia", "x")]
         notas = [
-            comentario(contexto.BOT_FLUJO, "<!-- costo-agente:1.5000 -->"),
-            comentario(contexto.BOT_FLUJO, "<!-- costo-agente:0.5000 -->"),
-            comentario("otro", "<!-- costo-agente:99 -->"),
+            comentario(contexto.BOT_FLUJO, "<!-- peticiones-agente:15 -->"),
+            comentario(contexto.BOT_FLUJO, "<!-- peticiones-agente:5 -->"),
+            comentario("otro", "<!-- peticiones-agente:99 -->"),
         ]
-        self.assertIn("Costo por cambio aceptado:  US$ 2.00", metricas.resumen(prs, notas))
+        self.assertIn("Peticiones por aceptado:    20.0", metricas.resumen(prs, notas))
 
 
 class Verificador(unittest.TestCase):
@@ -108,6 +111,7 @@ class Verificador(unittest.TestCase):
             ".github/workflows/x.yml": "archivo protegido",
             "backend/pyproject.toml": "archivo protegido",
             "backend/.env": "archivo protegido",
+            ".gemini/settings.json": "archivo protegido",
         }
         for ruta, motivo in casos.items():
             with self.subTest(ruta):

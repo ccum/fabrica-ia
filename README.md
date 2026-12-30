@@ -53,10 +53,10 @@ En GitHub: *Settings → Developer settings → GitHub Apps → New GitHub App*.
 ```bash
 gh variable set APP_CLIENT_ID --body "<Client ID de la app>"
 gh secret set APP_PRIVATE_KEY < clave.pem
-gh secret set ANTHROPIC_API_KEY
+gh secret set GEMINI_API_KEY
 ```
 
-Usa una clave de API exclusiva para esto, con un límite de gasto en la consola de Claude. Después borra `clave.pem`.
+Crea la clave de Gemini en [AI Studio](https://aistudio.google.com/apikey), en un proyecto exclusivo para esto y **sin facturación activada**: así no puede generar cobros. Después borra `clave.pem`.
 
 **4. Enciéndela**
 
@@ -70,13 +70,15 @@ Con `false` se apaga: no empiezan tareas nuevas. Lo que ya esté corriendo se ca
 
 | Límite | Valor | Dónde se cambia |
 |---|---|---|
-| Gasto estimado por plan | US$ 1 | `1-planificar.yml` |
-| Gasto estimado por construcción | US$ 4 + US$ 2 del reintento | `2-construir.yml` |
-| Gasto estimado por revisión | US$ 1 | `3-revisar.yml` |
+| Turnos por plan | 30 | `1-planificar.yml` |
+| Turnos por construcción | 60 + 30 del reintento | `2-construir.yml` |
+| Turnos por revisión | 30 | `3-revisar.yml` |
 | Tamaño del cambio | 400 líneas | `scripts/verificar_cambios.py` |
-| Modelo | `claude-sonnet-5-6` | Variable `CLAUDE_MODEL` |
+| Modelo | `gemini-helium` | Variable `GEMINI_MODEL` |
+| Herramientas del agente | Lista cerrada | `scripts/politicas/` |
+| Versión de Gemini CLI | 0.74.1 | `scripts/gemini.sh` |
 
-El tope por ejecución es una estimación y puede pasarse un poco; el límite firme es el de la consola.
+Cada turno gasta al menos una petición. La cuota gratuita diaria es por proyecto y se consulta en [AI Studio](https://aistudio.google.com/rate-limit); si se agota, la tarea se detiene y pide una persona.
 
 El agente tampoco puede cambiar la fábrica, sus reglas, la configuración ni las dependencias.
 
@@ -86,11 +88,12 @@ El agente tampoco puede cambiar la fábrica, sus reglas, la configuración ni la
 python3 scripts/metricas.py tu-usuario/mi-proyecto
 ```
 
-Muestra cambios aceptados, rechazados, corregidos y el costo por cambio aceptado, con los intentos fallidos incluidos. El tiempo que dedicas a revisar anótalo aparte.
+Muestra cambios aceptados, rechazados, corregidos y las peticiones a Gemini por cambio aceptado. Incluye los intentos que agotan los turnos; si la CLI falla por otra causa, no informa de sus peticiones y cuentan como 0. El tiempo que dedicas a revisar anótalo aparte.
 
 ## Lo que debes saber
 
 - **Tú puedes saltarte la protección en un pull request.** Es necesario porque GitHub no te deja aprobar los tuyos. En un equipo, quita `bypass_actors` de `scripts/configurar_github.sh`.
-- **El trabajo que ejecuta al agente tiene la clave de API.** No tiene permisos de escritura ni credenciales de producción, pero sí salida a internet. Por eso importan el límite de gasto y no usar datos reales.
+- **El trabajo que ejecuta al agente tiene la clave de API.** No tiene permisos de escritura ni credenciales de producción, pero sí salida a internet. Por eso importan la clave sin facturación y no usar datos reales.
+- **En el nivel gratuito, Google puede usar lo que envías para mejorar sus productos.** El agente envía el código, los tickets y los comentarios.
 - **El despliegue está sin completar.** «4 · Desplegar» falla a propósito hasta que pongas los comandos de tu nube.
 - **No hay inicio de sesión ni base de datos.** Hacen falta antes de usar datos reales o publicar la app.

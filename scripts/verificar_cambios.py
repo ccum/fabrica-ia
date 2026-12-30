@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 MAX_LINEAS = 400
-CARPETAS_PROTEGIDAS = (".github/", ".claude/", "scripts/", "docs/")
+CARPETAS_PROTEGIDAS = (".github/", ".claude/", ".gemini/", ".agents/", "scripts/", "docs/")
 ARCHIVOS_PROTEGIDOS = {
     ".gitignore",
     "CLAUDE.md",

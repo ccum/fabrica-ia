@@ -38,32 +38,22 @@ jobs:
           printf '%s\n' "$CUERPO" > .tarea/descripcion.md
       - id: agente
         continue-on-error: true
-        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
-        with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          github_token: ${{ github.token }}
-          # Permite revisar los pull requests de la app. El filtro de arriba excluye los forks.
-          allowed_bots: "*"
-          prompt: /revisar-cambio El cambio está en .tarea/cambio.diff y su descripción en .tarea/descripcion.md
-          claude_args: |
-            --model ${{ vars.CLAUDE_MODEL }}
-            --permission-mode dontAsk
-            --tools "Read,Glob,Grep,Skill"
-            --allowedTools "Read,Glob,Grep,Skill"
-            --max-turns 40
-            --max-budget-usd 1
-      - name: Publicar la revisión
         env:
-          EJECUCION: ${{ steps.agente.outputs.execution_file }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: >-
+          scripts/gemini.sh lectura 30
+          "Lee .claude/skills/revisar-cambio/SKILL.md y sigue esas instrucciones. El cambio está en .tarea/cambio.diff y su descripción en .tarea/descripcion.md."
+      - name: Publicar la revisión
         run: |
-          python3 scripts/leer_ejecucion.py "${EJECUCION:-ninguno}" .tarea/texto.md
+          python3 scripts/leer_ejecucion.py .tarea/ejecucion.json .tarea/texto.md
           {
             echo "## Revisión del agente"
             echo
             cat .tarea/texto.md
             echo
             echo "---"
-            echo "Costo: US\$ $(cat .tarea/costo.txt)"
-            echo "<!-- costo-agente:$(cat .tarea/costo.txt) -->"
+            echo "Peticiones a Gemini: $(cat .tarea/peticiones.txt)"
+            echo "<!-- peticiones-agente:$(cat .tarea/peticiones.txt) -->"
           } > .tarea/comentario.md
           gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file .tarea/comentario.md

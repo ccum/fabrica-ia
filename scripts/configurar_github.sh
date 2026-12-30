@@ -22,7 +22,7 @@ etiqueta agente:corregir fbca04 "Pide al agente atender los comentarios"
 etiqueta corregido c5def5 "El agente hizo correcciones"
 etiqueta necesita-persona d93f0b "El agente no pudo terminar"
 
-gh variable set CLAUDE_MODEL --body "claude-sonnet-5-6"
+gh variable set GEMINI_MODEL --body "gemini-helium"
 gh variable set APROBADORES_PRODUCCION --body "[\"$usuario\"]"
 gh variable set FABRICA_ACTIVA --body "false"
 gh api -X PUT "repos/$repo/environments/produccion" --silent

@@ -1,0 +1,10 @@
+# Planificar y revisar: el agente solo lee archivos del repositorio.
+[[rule]]
+toolName = "*"
+decision = "deny"
+priority = 1
+
+[[rule]]
+toolName = ["read_file", "read_many_files", "list_directory", "glob", "grep_search"]
+decision = "allow"
+priority = 100
