@@ -35,7 +35,7 @@ jobs:
       pull-requests: read
     outputs:
       base: ${{ steps.base.outputs.sha }}
-      costo: ${{ steps.costo.outputs.costo }}
+      peticiones: ${{ steps.peticiones.outputs.peticiones }}
     env:
       MODO: ${{ github.event_name == 'issues' && 'plan' || 'correccion' }}
       NUMERO: ${{ github.event.issue.number || github.event.pull_request.number }}
@@ -57,21 +57,13 @@ jobs:
 
       - id: intento1
         continue-on-error: true
-        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
-        with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          github_token: ${{ github.token }}
-          prompt: /construir-con-pruebas
-          claude_args: |
-            --model ${{ vars.CLAUDE_MODEL }}
-            --permission-mode dontAsk
-            --tools "Read,Glob,Grep,Edit,Write,Bash,Skill"
-            --allowedTools "Read,Glob,Grep,Edit,Write,Skill,Bash(make check),Bash(make backend),Bash(make frontend)"
-            --max-turns 80
-            --max-budget-usd 4
-      - run: python3 scripts/leer_ejecucion.py "${EJECUCION:-ninguno}" .tarea/resumen.md
         env:
-          EJECUCION: ${{ steps.intento1.outputs.execution_file }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: >-
+          scripts/gemini.sh construccion 60
+          "Lee .claude/skills/construir-con-pruebas/SKILL.md y sigue esas instrucciones. Empieza por el paso 1."
+      - run: python3 scripts/leer_ejecucion.py .tarea/ejecucion.json .tarea/resumen.md
       - id: prueba1
         continue-on-error: true
         shell: bash
@@ -81,24 +73,16 @@ jobs:
       - id: intento2
         if: steps.prueba1.outcome == 'failure'
         continue-on-error: true
-        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
-        with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          github_token: ${{ github.token }}
-          prompt: /construir-con-pruebas
-          claude_args: |
-            --model ${{ vars.CLAUDE_MODEL }}
-            --permission-mode dontAsk
-            --tools "Read,Glob,Grep,Edit,Write,Bash,Skill"
-            --allowedTools "Read,Glob,Grep,Edit,Write,Skill,Bash(make check),Bash(make backend),Bash(make frontend)"
-            --max-turns 40
-            --max-budget-usd 2
-      - if: steps.prueba1.outcome == 'failure'
-        run: python3 scripts/leer_ejecucion.py "${EJECUCION:-ninguno}" .tarea/resumen.md
         env:
-          EJECUCION: ${{ steps.intento2.outputs.execution_file }}
-      - id: costo
-        run: echo "costo=$(cat .tarea/costo.txt)" >> "$GITHUB_OUTPUT"
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: >-
+          scripts/gemini.sh construccion 30
+          "Lee .claude/skills/construir-con-pruebas/SKILL.md y sigue esas instrucciones. Empieza por el paso 1."
+      - if: steps.prueba1.outcome == 'failure'
+        run: python3 scripts/leer_ejecucion.py .tarea/ejecucion.json .tarea/resumen.md
+      - id: peticiones
+        run: echo "peticiones=$(cat .tarea/peticiones.txt)" >> "$GITHUB_OUTPUT"
       - name: Comprobación final
         if: steps.prueba1.outcome == 'failure'
         run: make check
@@ -163,7 +147,7 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           SLUG: ${{ steps.app.outputs.app-slug }}
-          COSTO: ${{ needs.agente.outputs.costo }}
+          PETICIONES: ${{ needs.agente.outputs.peticiones }}
         run: |
           git config user.name "${SLUG}[bot]"
           git config user.email "${SLUG}[bot]@users.noreply.github.com"
@@ -183,7 +167,7 @@ jobs:
             echo "| Registro | |"
             echo "|---|---|"
             echo "| Aprobó construir | $APROBO |"
-            echo "| Costo de esta construcción | US\$ $COSTO |"
+            echo "| Peticiones a Gemini | $PETICIONES |"
             echo "| Ejecución | $EJECUCION_URL |"
           } > "$RUNNER_TEMP/cuerpo.md"
           if [ -n "$PR" ]; then
@@ -207,11 +191,11 @@ jobs:
       GH_REPO: ${{ github.repository }}
       NUMERO: ${{ github.event.issue.number || github.event.pull_request.number }}
       ETIQUETA: ${{ github.event.label.name }}
-      COSTO: ${{ needs.agente.outputs.costo || '0' }}
+      PETICIONES: ${{ needs.agente.outputs.peticiones || '0' }}
       LISTO: ${{ needs.publicar.result == 'success' }}
       EJECUCION_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
-      - name: Registrar costo y avisar
+      - name: Registrar peticiones y avisar
         run: |
           if [ "$LISTO" = true ]; then
             mensaje="Cambio publicado. Falta tu revisión."
@@ -222,6 +206,6 @@ jobs:
           gh api "repos/$GH_REPO/issues/$NUMERO/comments" --silent \
             -f body="$mensaje
 
-          Costo: US\$ $COSTO
-          <!-- costo-agente:$COSTO -->"
+          Peticiones a Gemini: $PETICIONES
+          <!-- peticiones-agente:$PETICIONES -->"
           gh api -X DELETE "repos/$GH_REPO/issues/$NUMERO/labels/$ETIQUETA" --silent || true

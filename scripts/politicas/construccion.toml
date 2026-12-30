@@ -1,0 +1,17 @@
+# Construir: además de leer, edita archivos y ejecuta solo estos tres comandos.
+[[rule]]
+toolName = "*"
+decision = "deny"
+priority = 1
+
+[[rule]]
+toolName = ["read_file", "read_many_files", "list_directory", "glob", "grep_search", "write_file", "replace"]
+decision = "allow"
+priority = 100
+
+# El comando completo debe coincidir: nada antes ni después.
+[[rule]]
+toolName = "run_shell_command"
+argsPattern = '\x00"command":"make (?:check|backend|frontend)"\x00'
+decision = "allow"
+priority = 100

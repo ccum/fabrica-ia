@@ -12,15 +12,15 @@ from typing import Any
 
 from contexto import BOT_FLUJO, api
 
-MARCA_COSTO = re.compile(r"<!-- costo-agente:(\d+(?:\.\d+)?) -->")
+MARCA_PETICIONES = re.compile(r"<!-- peticiones-agente:(\d+) -->")
 
 
-def costo_total(comentarios: list[dict[str, Any]]) -> float:
+def peticiones_totales(comentarios: list[dict[str, Any]]) -> int:
     return sum(
-        float(costo)
+        int(peticiones)
         for c in comentarios
         if c["user"]["login"] == BOT_FLUJO
-        for costo in MARCA_COSTO.findall(c["body"] or "")
+        for peticiones in MARCA_PETICIONES.findall(c["body"] or "")
     )
 
 
@@ -29,16 +29,16 @@ def resumen(prs: list[dict[str, Any]], comentarios: list[dict[str, Any]]) -> str
     aceptados = [p for p in propios if p["merged_at"]]
     rechazados = [p for p in propios if p["state"] == "closed" and not p["merged_at"]]
     corregidos = [p for p in propios if any(e["name"] == "corregido" for e in p["labels"])]
-    costo = costo_total(comentarios)
-    por_cambio = f"US$ {costo / len(aceptados):.2f}" if aceptados else "sin cambios aceptados aún"
+    peticiones = peticiones_totales(comentarios)
+    por_cambio = f"{peticiones / len(aceptados):.1f}" if aceptados else "sin cambios aceptados aún"
     return "\n".join(
         [
             f"Pull requests del agente:   {len(propios)}",
             f"Aceptados:                  {len(aceptados)}",
             f"Rechazados:                 {len(rechazados)}",
             f"Con correcciones pedidas:   {len(corregidos)}",
-            f"Costo total del agente:     US$ {costo:.2f}",
-            f"Costo por cambio aceptado:  {por_cambio}",
+            f"Peticiones a Gemini:        {peticiones}",
+            f"Peticiones por aceptado:    {por_cambio}",
         ]
     )
 
