@@ -80,6 +80,12 @@ export function App() {
       {error && <p role="alert">{error}</p>}
       {movimientos === null && !error && <p>Cargando…</p>}
       {movimientos?.length === 0 && <p>Todavía no hay movimientos.</p>}
+      {movimientos && movimientos.length > 0 && (
+        <p>
+          {movimientos.length}{" "}
+          {movimientos.length === 1 ? "movimiento" : "movimientos"}
+        </p>
+      )}
       <ul>
         {movimientos?.map((m) => (
           <li key={m.id}>
